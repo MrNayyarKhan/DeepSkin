@@ -1,0 +1,117 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+
+    <!-- Background rounded rect -->
+    <path
+        android:pathData="M80,0 L320,0 Q400,0 400,80 L400,320 Q400,400 320,400 L80,400 Q0,400 0,320 L0,80 Q0,0 80,0Z"
+        android:fillColor="#F7FFFE" />
+
+    <!-- Faint decorative circles -->
+    <path
+        android:pathData="M200,162m-88,0a88,88 0,1 1,176 0a88,88 0,1 1,-176 0"
+        android:fillColor="#0D00C9A7"
+        android:fillAlpha="0.06" />
+    <path
+        android:pathData="M200,162m-70,0a70,70 0,1 1,140 0a70,70 0,1 1,-140 0"
+        android:fillColor="#0A0085FF"
+        android:fillAlpha="0.04" />
+
+    <!-- Outer hexagon with gradient (using teal) -->
+    <path
+        android:pathData="M200,82 L260,118 L260,190 L200,226 L140,190 L140,118Z"
+        android:fillColor="#00B89C" />
+
+    <!-- Inner hex white overlay -->
+    <path
+        android:pathData="M200,96 L250,124 L250,180 L200,208 L150,180 L150,124Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.15" />
+
+    <!-- Concentric cell rings -->
+    <path
+        android:pathData="M200,154m-40,0a40,40 0,1 1,80 0a40,40 0,1 1,-80 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeAlpha="0.25" />
+    <path
+        android:pathData="M200,154m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeAlpha="0.35" />
+    <path
+        android:pathData="M200,154m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.2" />
+
+    <!-- Cross hair vertical -->
+    <path
+        android:pathData="M200,110 L200,198"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.3" />
+    <!-- Cross hair horizontal -->
+    <path
+        android:pathData="M156,154 L244,154"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.3" />
+
+    <!-- Center nucleus outer -->
+    <path
+        android:pathData="M200,154m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.95" />
+    <!-- Center nucleus inner -->
+    <path
+        android:pathData="M200,154m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0"
+        android:fillColor="#00B89C" />
+
+    <!-- Bracket corners -->
+    <!-- Top-left -->
+    <path
+        android:pathData="M168,130 L168,140 M168,130 L178,130"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.9" />
+    <!-- Top-right -->
+    <path
+        android:pathData="M232,130 L232,140 M232,130 L222,130"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.9" />
+    <!-- Bottom-left -->
+    <path
+        android:pathData="M168,178 L168,168 M168,178 L178,178"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.9" />
+    <!-- Bottom-right -->
+    <path
+        android:pathData="M232,178 L232,168 M232,178 L222,178"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.9" />
+
+    <!-- Scan pulse bar -->
+    <path
+        android:pathData="M140,152 L260,152 L260,155 Q260,155.5 259.5,155.5 L140.5,155.5 Q140,155.5 140,155Z"
+        android:fillColor="#00C9A7"
+        android:fillAlpha="0.85" />
+
+</vector>
+

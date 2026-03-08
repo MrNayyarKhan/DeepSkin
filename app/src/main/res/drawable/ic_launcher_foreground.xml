@@ -1,0 +1,149 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+
+    <!-- ── FINGERPRINT ARC RINGS ── -->
+
+    <!-- Ring 5 outermost -->
+    <path
+        android:pathData="M272,470 Q272,230 512,230 Q752,230 752,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.18" />
+
+    <!-- Ring 4 -->
+    <path
+        android:pathData="M320,470 Q320,280 512,280 Q704,280 704,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.28" />
+
+    <!-- Ring 3 -->
+    <path
+        android:pathData="M368,470 Q368,330 512,330 Q656,330 656,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.40" />
+
+    <!-- Ring 2 (coral) -->
+    <path
+        android:pathData="M416,470 Q416,380 512,380 Q608,380 608,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF8573"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.55" />
+
+    <!-- Ring 1 innermost (coral bright) -->
+    <path
+        android:pathData="M460,470 Q460,420 512,420 Q564,420 564,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF6B6B"
+        android:strokeWidth="20"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.85" />
+
+    <!-- ── HORIZONTAL SCAN LINE ── -->
+    <path
+        android:pathData="M280,460 L744,460 Q754,460 754,470 Q754,480 744,480 L280,480 Q270,480 270,470 Q270,460 280,460Z"
+        android:fillColor="#FF6B6B"
+        android:fillAlpha="0.9" />
+
+    <!-- Scan endpoint left -->
+    <path
+        android:pathData="M280,470m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0"
+        android:fillColor="#FF6B6B"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M280,470m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0"
+        android:fillColor="#FF6B6B" />
+
+    <!-- Scan endpoint right -->
+    <path
+        android:pathData="M744,470m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0"
+        android:fillColor="#FFA07A"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M744,470m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0"
+        android:fillColor="#FFA07A" />
+
+    <!-- ── CENTER DETECTION MARK ── -->
+    <path
+        android:pathData="M512,470m-52,0a52,52 0,1 1,104 0a52,52 0,1 1,-104 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.20" />
+    <path
+        android:pathData="M512,470m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"
+        android:fillColor="#FF6B6B"
+        android:fillAlpha="0.35" />
+    <path
+        android:pathData="M512,470m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0"
+        android:fillColor="#FF6B6B" />
+    <path
+        android:pathData="M512,470m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.95" />
+
+    <!-- ── CORNER BRACKETS ── -->
+    <path
+        android:pathData="M476,434 L476,452 M476,434 L494,434"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.80" />
+    <path
+        android:pathData="M548,434 L548,452 M548,434 L530,434"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.80" />
+    <path
+        android:pathData="M476,506 L476,488 M476,506 L494,506"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.80" />
+    <path
+        android:pathData="M548,506 L548,488 M548,506 L530,506"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.80" />
+
+    <!-- ── BOTTOM MIRRORED ARCS ── -->
+    <path
+        android:pathData="M460,470 Q460,520 512,520 Q564,520 564,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF6B6B"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.40" />
+    <path
+        android:pathData="M416,470 Q416,560 512,560 Q608,560 608,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF8573"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.25" />
+    <path
+        android:pathData="M368,470 Q368,610 512,610 Q656,610 656,470"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.12" />
+</vector>
