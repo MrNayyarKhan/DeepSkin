@@ -14,4 +14,7 @@ app/google-services.json
 *.aab
 *.jks
 *.keystore
+.kotlin/
+*.pdf
+*.docx
 app/src/main/assets/*.pt

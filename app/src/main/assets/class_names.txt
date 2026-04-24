@@ -2,6 +2,9 @@ akiec
 bcc
 bkl
 df
+fungal
+infection
 mel
+normal
 nv
 vasc

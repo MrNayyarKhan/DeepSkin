@@ -1,5 +1,6 @@
 package com.example.deepskin
 
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 
@@ -16,26 +17,40 @@ object FirebaseHelper {
     }
 
     /**
-     * Save a scan result to the user's history in Firebase Realtime Database.
+     * Save a scan result to the user's history in Firebase Realtime Database (asynchronously safe).
      * Structure: users/{uid}/scanHistory/{pushId}/...
      */
     fun saveScanResult(result: PredictionResult) {
-        val uid = currentUser?.uid ?: return
-        val scanData = mapOf(
-            "diseaseName" to result.disease.name,
-            "diseaseFullName" to result.disease.fullName,
-            "confidence" to result.confidence.toDouble(),
-            "severity" to result.disease.severity.label,
-            "isCancerous" to result.disease.isCancerous,
-            "recommendation" to result.disease.recommendation,
-            "timestamp" to System.currentTimeMillis()
-        )
+        try {
+            val uid = currentUser?.uid ?: run {
+                Log.w("FirebaseHelper", "User not logged in, skipping save")
+                return
+            }
 
-        database.child("users")
-            .child(uid)
-            .child("scanHistory")
-            .push()
-            .setValue(scanData)
+            val scanData = mapOf(
+                "diseaseName" to result.disease.name,
+                "diseaseFullName" to result.disease.fullName,
+                "confidence" to result.confidence.toDouble(),
+                "severity" to result.disease.severity.label,
+                "isCancerous" to result.disease.isCancerous,
+                "recommendation" to result.disease.recommendation,
+                "timestamp" to System.currentTimeMillis()
+            )
+
+            database.child("users")
+                .child(uid)
+                .child("scanHistory")
+                .push()
+                .setValue(scanData)
+                .addOnSuccessListener {
+                    Log.d("FirebaseHelper", "Scan result saved successfully")
+                }
+                .addOnFailureListener { e ->
+                    Log.e("FirebaseHelper", "Failed to save scan result: ${e.message}", e)
+                }
+        } catch (e: Exception) {
+            Log.e("FirebaseHelper", "Error in saveScanResult: ${e.message}", e)
+        }
     }
 
     /**

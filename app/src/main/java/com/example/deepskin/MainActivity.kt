@@ -26,7 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.ExitToApp
+// ...existing imports...
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -74,12 +74,14 @@ class MainActivity : ComponentActivity() {
 
     private var model: Module? = null
     private var modelError: String? = null
+    private var inferencePredictor: InferencePredictor? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         try {
             model = Module.load(assetFilePath("deepskin_model_ts.pt"))
+            inferencePredictor = InferencePredictor(model)
         } catch (e: Exception) {
             Log.e("DeepSkin", "Failed to load model", e)
             modelError = "Failed to load AI model: ${e.message}"
@@ -95,7 +97,7 @@ class MainActivity : ComponentActivity() {
                     var previousScreen by remember { mutableStateOf<Screen?>(null) }
                     var chatQuery by remember { mutableStateOf<String?>(null) }
 
-                    // Handle system back button
+                    // Handle system back button - disable on HOME and LOGIN, handle navigation on others
                     BackHandler(enabled = currentScreen != Screen.HOME && currentScreen != Screen.LOGIN) {
                         when (currentScreen) {
                             Screen.CHAT -> {
@@ -139,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         Screen.ANALYSIS -> {
                             AnalysisScreen(
                                 onPredict = { bitmap -> runInference(bitmap) },
+                                inferencePredictor = inferencePredictor,
                                 onBack = {
                                     currentScreen = Screen.HOME
                                     previousScreen = null
@@ -167,31 +170,90 @@ class MainActivity : ComponentActivity() {
     private suspend fun runInference(bitmap: Bitmap): PredictionResult = withContext(Dispatchers.IO) {
         val loadedModel = model ?: throw IllegalStateException("Model not loaded")
 
-        // Resize to 224x224 as expected by the model
-        val resizedBitmap = Bitmap.createScaledBitmap(bitmap, 224, 224, true)
+        try {
+            Log.d("Inference", "Starting inference with bitmap: ${bitmap.width}x${bitmap.height}")
 
-        val inputTensor: Tensor = TensorImageUtils.bitmapToFloat32Tensor(
-            resizedBitmap,
-            TensorImageUtils.TORCHVISION_NORM_MEAN_RGB,
-            TensorImageUtils.TORCHVISION_NORM_STD_RGB
-        )
-        val outputTensor = loadedModel.forward(IValue.from(inputTensor)).toTensor()
-        val scores = outputTensor.dataAsFloatArray
+            // Resize to 224x224 as expected by the model
+            val resizedBitmap = try {
+                Bitmap.createScaledBitmap(bitmap, 224, 224, true)
+            } catch (e: Exception) {
+                Log.e("Inference", "Failed to resize bitmap: ${e.message}", e)
+                throw RuntimeException("Bitmap resize failed: ${e.message}", e)
+            }
 
-        // Apply softmax to get probabilities
-        val maxScore = scores.max()
-        val expScores = scores.map { exp((it - maxScore).toDouble()).toFloat() }
-        val sumExp = expScores.sum()
-        val probabilities = expScores.map { it / sumExp }
+            Log.d("Inference", "Bitmap resized to 224x224")
 
-        val maxIndex = probabilities.indices.maxByOrNull { probabilities[it] } ?: 0
-        val confidence = probabilities[maxIndex]
+            val inputTensor: Tensor = try {
+                TensorImageUtils.bitmapToFloat32Tensor(
+                    resizedBitmap,
+                    TensorImageUtils.TORCHVISION_NORM_MEAN_RGB,
+                    TensorImageUtils.TORCHVISION_NORM_STD_RGB
+                )
+            } catch (e: Exception) {
+                Log.e("Inference", "Failed to create tensor: ${e.message}", e)
+                throw RuntimeException("Tensor creation failed: ${e.message}", e)
+            }
 
-        PredictionResult(
-            disease = diseaseList[maxIndex],
-            confidence = confidence,
-            allProbabilities = probabilities
-        )
+            Log.d("Inference", "Input tensor created successfully")
+
+            val outputTensor = try {
+                loadedModel.forward(IValue.from(inputTensor)).toTensor()
+            } catch (e: Exception) {
+                Log.e("Inference", "Model forward pass failed: ${e.message}", e)
+                throw RuntimeException("Model inference failed: ${e.message}", e)
+            }
+
+            val scores = try {
+                outputTensor.dataAsFloatArray
+            } catch (e: Exception) {
+                Log.e("Inference", "Failed to get scores: ${e.message}", e)
+                throw RuntimeException("Failed to extract scores: ${e.message}", e)
+            }
+
+            Log.d("Inference", "Got scores with ${scores.size} values")
+
+            if (scores.isEmpty()) {
+                Log.e("Inference", "Scores array is empty!")
+                throw RuntimeException("Model returned empty scores")
+            }
+
+            if (scores.size != diseaseList.size) {
+                Log.w("Inference", "Score count (${scores.size}) doesn't match disease list (${diseaseList.size})")
+            }
+
+            // Apply softmax to get probabilities
+            val maxScore = scores.maxOrNull() ?: 0f
+            val expScores = scores.map { exp((it - maxScore).toDouble()).toFloat() }
+            val sumExp = expScores.sum()
+
+            if (sumExp <= 0f) {
+                Log.e("Inference", "Sum of exponentials is zero or negative!")
+                throw RuntimeException("Softmax calculation failed")
+            }
+
+            val probabilities = expScores.map { it / sumExp }
+
+            val maxIndex = probabilities.indices.maxByOrNull { probabilities[it] } ?: 0
+
+            // Validate maxIndex
+            if (maxIndex < 0 || maxIndex >= diseaseList.size) {
+                Log.e("Inference", "Invalid maxIndex: $maxIndex, diseaseList size: ${diseaseList.size}")
+                throw RuntimeException("Invalid prediction index: $maxIndex")
+            }
+
+            val confidence = probabilities[maxIndex]
+
+            Log.d("Inference", "Prediction: ${diseaseList[maxIndex].name} with confidence: ${"%.2f".format(confidence * 100)}%")
+
+            return@withContext PredictionResult(
+                disease = diseaseList[maxIndex],
+                confidence = confidence,
+                allProbabilities = probabilities
+            )
+        } catch (e: Exception) {
+            Log.e("Inference", "Inference failed: ${e.message}", e)
+            throw RuntimeException("Inference failed: ${e.message}", e)
+        }
     }
 
     private fun assetFilePath(assetName: String): String {
@@ -234,7 +296,7 @@ fun HomeScreen(onAnalysisClicked: () -> Unit, onChatClicked: () -> Unit, onLogou
             AppLogo()
             TextButton(onClick = onLogout) {
                 Icon(
-                    Icons.Default.ExitToApp,
+                    Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Logout",
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -345,6 +407,7 @@ fun ActionCard(
 @Composable
 fun AnalysisScreen(
     onPredict: suspend (Bitmap) -> PredictionResult,
+    inferencePredictor: InferencePredictor?,
     onBack: () -> Unit,
     onAskAI: (String?) -> Unit,
     modelError: String? = null
@@ -361,11 +424,72 @@ fun AnalysisScreen(
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let {
-            val input = context.contentResolver.openInputStream(it)
-            bitmap = BitmapFactory.decodeStream(input)
-            prediction = null
-            errorMessage = null
+        try {
+            uri?.let { imageUri ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    try {
+                        Log.d("ImagePicker", "Loading image from URI: $imageUri")
+                        val input = context.contentResolver.openInputStream(imageUri)
+
+                        if (input != null) {
+                            try {
+                                // Read and decode the bitmap
+                                val decodedBitmap = BitmapFactory.decodeStream(input)
+                                input.close()
+
+                                if (decodedBitmap != null) {
+                                    // Verify bitmap dimensions
+                                    if (decodedBitmap.width > 0 && decodedBitmap.height > 0) {
+                                        withContext(Dispatchers.Main) {
+                                            bitmap = decodedBitmap
+                                            prediction = null
+                                            errorMessage = null
+                                            Log.d("ImagePicker", "Image loaded successfully: ${decodedBitmap.width}x${decodedBitmap.height}")
+                                        }
+                                    } else {
+                                        withContext(Dispatchers.Main) {
+                                            errorMessage = "Image has invalid dimensions"
+                                            Log.e("ImagePicker", "Invalid bitmap dimensions: ${decodedBitmap.width}x${decodedBitmap.height}")
+                                        }
+                                    }
+                                } else {
+                                    withContext(Dispatchers.Main) {
+                                        errorMessage = "Failed to decode image - try a different image"
+                                        Log.e("ImagePicker", "BitmapFactory returned null for URI: $imageUri")
+                                    }
+                                }
+                            } catch (e: OutOfMemoryError) {
+                                withContext(Dispatchers.Main) {
+                                    errorMessage = "Image is too large - please use a smaller image"
+                                    Log.e("ImagePicker", "Out of memory while decoding image", e)
+                                }
+                            } finally {
+                                try {
+                                    input.close()
+                                } catch (e: Exception) {
+                                    Log.e("ImagePicker", "Error closing stream", e)
+                                }
+                            }
+                        } else {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "Failed to read image file"
+                                Log.e("ImagePicker", "Could not open input stream for URI: $imageUri")
+                            }
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            Log.e("ImagePicker", "Error loading image from URI: $imageUri", e)
+                            errorMessage = "Error loading image: ${e.message}"
+                        }
+                    }
+                }
+            } ?: run {
+                errorMessage = "No image selected"
+                Log.w("ImagePicker", "No image URI provided")
+            }
+        } catch (e: Exception) {
+            Log.e("ImagePicker", "Unexpected error in image picker", e)
+            errorMessage = "Unexpected error: ${e.message}"
         }
     }
 
@@ -485,26 +609,126 @@ fun AnalysisScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Ask Me button (general dermatology questions)
+                Button(
+                    onClick = { onAskAI("I have general questions about skin health and dermatology. Can you help me?") },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                brush = Brush.horizontalGradient(colors = listOf(SecondaryAccent, PrimaryAccent)),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Ask Me", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Predict button
                 Button(
                     onClick = {
-                        bitmap?.let {
+                        bitmap?.let { originalBitmap ->
+                            // Validate bitmap
+                            if (originalBitmap.width <= 0 || originalBitmap.height <= 0) {
+                                errorMessage = "Invalid bitmap dimensions"
+                                Log.e("AnalysisScreen", "Invalid bitmap: ${originalBitmap.width}x${originalBitmap.height}")
+                                return@let
+                            }
+                            
                             coroutineScope.launch {
                                 isLoading = true
                                 errorMessage = null
                                 try {
-                                    val result = onPredict(it)
-                                    prediction = result
-                                    // Save scan result to Firebase
-                                    FirebaseHelper.saveScanResult(result)
+                                    Log.d("AnalysisScreen", "Starting analysis with bitmap: ${originalBitmap.width}x${originalBitmap.height}")
+
+                                    // Block non-skin images before any inference path (enhanced or fallback).
+                                    inferencePredictor?.requireSkinImage(originalBitmap)
+
+                                    // Use enhanced predictor with safety processing
+                                    val enhancedResult = try {
+                                        if (inferencePredictor != null) {
+                                            Log.d("AnalysisScreen", "Using enhanced predictor")
+                                            inferencePredictor.predictEnhanced(originalBitmap)
+                                        } else {
+                                            Log.w("AnalysisScreen", "InferencePredictor is null")
+                                            null
+                                        }
+                                    } catch (e: IllegalArgumentException) {
+                                        // This is our Skin Guard triggering
+                                        withContext(Dispatchers.Main) {
+                                            errorMessage = e.message
+                                            isLoading = false
+                                        }
+                                        return@launch
+                                    } catch (e: Exception) {
+                                        Log.e("AnalysisScreen", "Enhanced prediction failed: ${e.message}", e)
+                                        null
+                                    }
+
+                                    prediction = enhancedResult?.prediction ?: run {
+                                        Log.d("AnalysisScreen", "Fallback to basic prediction")
+                                        // If enhanced failed but NOT due to skin guard, try basic
+                                        try {
+                                            onPredict(originalBitmap)
+                                        } catch (e: Exception) {
+                                            null
+                                        }
+                                    }
+
+                                    if (prediction != null) {
+                                        Log.d("AnalysisScreen", "Prediction complete: ${prediction!!.disease.name}, confidence: ${"%.2f".format(prediction!!.confidence * 100)}%")
+                                    } else {
+                                        Log.e("AnalysisScreen", "Prediction returned null!")
+                                        errorMessage = "Prediction failed: no result"
+                                        return@launch
+                                    }
+
+                                    // Show quality warnings if any
+                                    if (enhancedResult != null && enhancedResult.qualityIssues.isNotEmpty()) {
+                                        errorMessage = "Quality issues: ${enhancedResult.qualityIssues.joinToString(", ")}"
+                                    }
+
+                                    // Save scan result to Firebase (async, non-blocking)
+                                    try {
+                                        if (prediction != null) {
+                                            FirebaseHelper.saveScanResult(prediction!!)
+                                            Log.d("AnalysisScreen", "Scan result saved to Firebase")
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.e("AnalysisScreen", "Failed to save to Firebase: ${e.message}", e)
+                                        // Don't fail the entire analysis if Firebase save fails
+                                    }
+                                } catch (e: OutOfMemoryError) {
+                                    Log.e("AnalysisScreen", "Out of memory during analysis", e)
+                                    errorMessage = "Analysis failed: insufficient memory. Try a smaller image."
+                                } catch (e: IllegalArgumentException) {
+                                    Log.e("AnalysisScreen", "Image rejected by skin guard: ${e.message}", e)
+                                    errorMessage = e.message ?: InferencePredictor.NON_SKIN_ERROR_MESSAGE
                                 } catch (e: Exception) {
+                                    Log.e("AnalysisScreen", "Analysis failed: ${e.message}", e)
                                     errorMessage = "Analysis failed: ${e.message}"
                                 } finally {
                                     isLoading = false
                                 }
                             }
+                        } ?: run {
+                            Log.e("AnalysisScreen", "Bitmap is null when trying to analyze")
+                            errorMessage = "No image selected"
                         }
                     },
                     enabled = bitmap != null && !isLoading && modelError == null,
@@ -613,6 +837,47 @@ fun ResultCard(result: PredictionResult) {
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
+        // ── Safety Alert ──
+        if (disease.isCancerous || disease.severity == Severity.HIGH) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFF44336).copy(alpha = 0.15f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "🚨 ALERT",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = Color(0xFFF44336)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (disease.name == "mel") {
+                        Text(
+                            if (confidence * 100 < 70) {
+                                "⚠️ Possible Melanoma - REQUIRES IMMEDIATE DERMATOLOGIST REVIEW"
+                            } else {
+                                "🚨 Melanoma Likely - REQUIRES IMMEDIATE DERMATOLOGIST REVIEW"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            lineHeight = 20.sp,
+                            color = Color(0xFFF44336)
+                        )
+                    } else if (disease.name in listOf("akiec", "bcc")) {
+                        Text(
+                            "This is a high-risk condition. Professional evaluation needed.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            lineHeight = 20.sp,
+                            color = Color(0xFFF44336)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         // ── Header Card ──
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -645,7 +910,7 @@ fun ResultCard(result: PredictionResult) {
                     if (disease.isCancerous) {
                         SuggestionChip(
                             onClick = {},
-                            label = { Text("⚠ Cancerous", fontSize = 12.sp) },
+                            label = { Text("⚠ Potentially Cancerous", fontSize = 12.sp) },
                             colors = SuggestionChipDefaults.suggestionChipColors(
                                 containerColor = Color(0xFFF44336).copy(alpha = 0.2f),
                                 labelColor = Color(0xFFF44336)
@@ -670,39 +935,80 @@ fun ResultCard(result: PredictionResult) {
             }
         }
 
-        // ── Infection Info Chart ──
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("📊 Infection Analysis Chart", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(16.dp))
-                InfectionBarChart(
-                    probabilities = result.allProbabilities,
-                    highlightIndex = diseaseList.indexOf(disease)
-                )
-            }
-        }
-
         // ── Symptoms ──
         InfoSectionCard(
-            title = "🩺 Symptoms",
+            title = "🩺 Common Symptoms",
             items = disease.symptoms
         )
 
         // ── Causes ──
         InfoSectionCard(
-            title = "🔬 Causes",
+            title = "🔬 Known Causes & Risk Factors",
             items = disease.causes
         )
 
-        // ── Prescriptions / Treatment ──
+        // ── Prevention ──
         InfoSectionCard(
-            title = "💊 Prescriptions & Treatment",
-            items = disease.prescriptions
+            title = "🛡️ Prevention Tips",
+            items = disease.prevention
         )
+
+        // ── Diagnostics ──
+        InfoSectionCard(
+            title = "🔍 Diagnostic Steps",
+            items = disease.diagnosticSteps
+        )
+
+        // ── Prescriptions / Treatment ──
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("💊 Treatment Options & Prescriptions", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                disease.prescriptions.forEach { prescription ->
+                    Row(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text("✓", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp, top = 1.dp), color = PrimaryAccent)
+                        Text(text = prescription, style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
+                    }
+                }
+            }
+        }
+
+        // ── Risk Level & Urgency ──
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = when {
+                    disease.isCancerous && disease.severity == Severity.HIGH -> Color(0xFFF44336).copy(alpha = 0.15f)
+                    disease.severity == Severity.HIGH -> Color(0xFFFF9800).copy(alpha = 0.15f)
+                    disease.severity == Severity.MEDIUM -> Color(0xFFFFC107).copy(alpha = 0.15f)
+                    else -> PrimaryAccent.copy(alpha = 0.1f)
+                }
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("⚡ Risk Assessment", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                val riskText = when {
+                    disease.isCancerous && disease.severity == Severity.HIGH ->
+                        "This condition may be cancerous. Seek immediate medical evaluation from a qualified dermatologist."
+                    disease.severity == Severity.HIGH ->
+                        "This is a high-risk condition requiring prompt professional medical attention."
+                    disease.severity == Severity.MEDIUM ->
+                        "This condition requires medical evaluation. Schedule an appointment with your dermatologist."
+                    else ->
+                        "This is generally a benign condition. Regular monitoring and proper skincare are recommended."
+                }
+                Text(text = riskText, style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
+            }
+        }
 
         // ── Recommendation ──
         Card(
@@ -716,9 +1022,27 @@ fun ResultCard(result: PredictionResult) {
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("💡 Recommendation", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("💡 Professional Recommendation", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = disease.recommendation, style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
+            }
+        }
+
+        // ── Important Disclaimer ──
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("ℹ️ Important Notice", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "This analysis is AI-powered and should not replace professional medical diagnosis. Always consult with a licensed dermatologist for accurate diagnosis and treatment planning.",
+                    style = MaterialTheme.typography.bodySmall,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
             }
         }
     }
@@ -754,13 +1078,16 @@ fun InfoSectionCard(title: String, items: List<String>) {
 @Composable
 fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
     val barColors = listOf(
-        Color(0xFFF44336), // akiec - red
-        Color(0xFFE91E63), // bcc - pink
-        Color(0xFF4CAF50), // bkl - green
-        Color(0xFF2196F3), // df - blue
-        Color(0xFFFF5722), // mel - deep orange
-        Color(0xFF8BC34A), // nv - light green
-        Color(0xFF9C27B0)  // vasc - purple
+        Color(0xFFF44336), // akiec
+        Color(0xFFE91E63), // bcc
+        Color(0xFF9C27B0), // bkl
+        Color(0xFF673AB7), // df
+        Color(0xFF3F51B5), // fungal
+        Color(0xFF2196F3), // infection
+        Color(0xFF03A9F4), // mel
+        Color(0xFF00BCD4), // normal
+        Color(0xFF009688), // nv
+        Color(0xFF4CAF50)  // vasc
     )
     val labels = diseaseList.map { it.name.uppercase() }
 
@@ -768,6 +1095,9 @@ fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
         probabilities.forEachIndexed { index, prob ->
             val isHighlight = index == highlightIndex
             val percentage = prob * 100f
+            
+            // Use a fallback color if index is out of bounds for barColors
+            val barColor = if (index < barColors.size) barColors[index] else Color.Gray
 
             Row(
                 modifier = Modifier
@@ -780,7 +1110,7 @@ fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
                     text = labels[index],
                     fontSize = 12.sp,
                     fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isHighlight) barColors[index] else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    color = if (isHighlight) barColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     modifier = Modifier.width(52.dp)
                 )
 
@@ -790,7 +1120,7 @@ fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
                         .weight(1f)
                         .height(20.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(barColors[index].copy(alpha = 0.1f))
+                        .background(barColor.copy(alpha = 0.1f))
                 ) {
                     Box(
                         modifier = Modifier
@@ -799,9 +1129,9 @@ fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
                             .clip(RoundedCornerShape(4.dp))
                             .background(
                                 if (isHighlight)
-                                    Brush.horizontalGradient(listOf(barColors[index], barColors[index].copy(alpha = 0.7f)))
+                                    Brush.horizontalGradient(listOf(barColor, barColor.copy(alpha = 0.7f)))
                                 else
-                                    Brush.horizontalGradient(listOf(barColors[index].copy(alpha = 0.5f), barColors[index].copy(alpha = 0.3f)))
+                                    Brush.horizontalGradient(listOf(barColor.copy(alpha = 0.5f), barColor.copy(alpha = 0.3f)))
                             )
                     )
                 }
@@ -811,7 +1141,7 @@ fun InfectionBarChart(probabilities: List<Float>, highlightIndex: Int) {
                     text = "${"%.1f".format(percentage)}%",
                     fontSize = 11.sp,
                     fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isHighlight) barColors[index] else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    color = if (isHighlight) barColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.width(48.dp),
                     textAlign = TextAlign.End
                 )

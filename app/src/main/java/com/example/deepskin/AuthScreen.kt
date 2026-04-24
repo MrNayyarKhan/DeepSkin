@@ -1,9 +1,6 @@
 package com.example.deepskin
 
-import android.app.Activity
 import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,12 +40,16 @@ import androidx.compose.ui.unit.sp
 import com.example.deepskin.ui.theme.PrimaryAccent
 import com.example.deepskin.ui.theme.SecondaryAccent
 import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.database.FirebaseDatabase
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
 
 @Composable
 fun AuthScreen(onAuthSuccess: () -> Unit) {
@@ -66,7 +67,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
     val auth = remember { FirebaseAuth.getInstance() }
 
-    // Google Sign-In client
+    // Google Sign-In Client
     val googleSignInClient = remember {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(BuildConfig.WEB_CLIENT_ID)
@@ -75,20 +76,20 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
         GoogleSignIn.getClient(context, gso)
     }
 
-    // Activity result launcher for Google Sign-In intent
+    // Activity result launcher for Google Sign-In
     val googleSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
             try {
+                val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
                 val account = task.getResult(ApiException::class.java)
-                val idToken = account?.idToken
-                if (idToken != null) {
-                    val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
-                    auth.signInWithCredential(firebaseCredential)
+
+                if (account?.idToken != null) {
+                    val credential = GoogleAuthProvider.getCredential(account.idToken!!, null)
+
+                    auth.signInWithCredential(credential)
                         .addOnSuccessListener { authResult ->
-                            // Save user profile to Firebase Database
                             val user = authResult.user
                             if (user != null) {
                                 val userData = mapOf(
@@ -109,29 +110,22 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         .addOnFailureListener { e ->
                             isGoogleLoading = false
                             errorMessage = "Firebase sign-in failed: ${e.message}"
-                            Log.e("GoogleSignIn", "Firebase auth failed", e)
+                            Log.e("GoogleSignIn", "Firebase auth error", e)
                         }
-                } else {
-                    isGoogleLoading = false
-                    errorMessage = "Failed to get Google ID token"
                 }
             } catch (e: ApiException) {
                 isGoogleLoading = false
                 errorMessage = when (e.statusCode) {
                     12501 -> "Sign-in cancelled"
                     12502 -> "Sign-in already in progress"
-                    10 -> "Developer error: Check SHA-1 & Web Client ID configuration"
-                    else -> "Google sign-in failed (code: ${e.statusCode})"
+                    10 -> "Developer error: Check Web Client ID configuration"
+                    else -> "Google sign-in failed: ${e.message}"
                 }
-                Log.e("GoogleSignIn", "ApiException code=${e.statusCode}", e)
+                Log.e("GoogleSignIn", "API Exception: ${e.statusCode}", e)
             }
         } else {
             isGoogleLoading = false
-            if (result.resultCode == Activity.RESULT_CANCELED) {
-                errorMessage = "Sign-in cancelled"
-            } else {
-                errorMessage = "Google sign-in failed"
-            }
+            errorMessage = "Google sign-in failed"
         }
     }
 
@@ -177,10 +171,10 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
         // ── Google Sign-In Button ──
         OutlinedButton(
             onClick = {
-                if (!isGoogleLoading) {
+                if (!isGoogleLoading && !isLoading) {
                     isGoogleLoading = true
                     errorMessage = null
-                    // Sign out first to always show account picker
+                    // Sign out first to show account picker
                     googleSignInClient.signOut().addOnCompleteListener {
                         googleSignInLauncher.launch(googleSignInClient.signInIntent)
                     }
@@ -190,7 +184,8 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            enabled = !isGoogleLoading && !isLoading
         ) {
             if (isGoogleLoading) {
                 CircularProgressIndicator(
@@ -504,3 +499,4 @@ private fun mapFirebaseError(message: String?): String {
         else -> message
     }
 }
+
