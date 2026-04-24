@@ -13,7 +13,7 @@ DeepSkin is an Android app for skin lesion image analysis using a local TorchScr
 ## Project Structure
 
 - `app/src/main/java/com/example/deepskin/` - app source code
-- `app/src/main/assets/deepskin_model_ts.pt` - local AI model
+- `app/src/main/assets/deepskin_model_ts.pt` - local AI model (required, not committed to git)
 - `app/src/main/assets/class_names.txt` - class mapping for model outputs
 - `app/src/main/res/` - Android resources
 
@@ -29,8 +29,17 @@ DeepSkin is an Android app for skin lesion image analysis using a local TorchScr
 1. Clone repo and open in Android Studio.
 2. Add your Firebase config file:
    - Place `google-services.json` in `app/google-services.json`
-3. Make sure `local.properties` contains your SDK path (Android Studio usually creates this automatically).
-4. Sync Gradle.
+3. Add the local model file used by inference:
+   - Place `deepskin_model_ts.pt` in `app/src/main/assets/deepskin_model_ts.pt`
+4. Make sure `local.properties` contains your SDK path (Android Studio usually creates this automatically).
+5. Sync Gradle.
+
+### Quick setup check
+
+Before running, confirm these files exist:
+
+- `app/google-services.json`
+- `app/src/main/assets/deepskin_model_ts.pt`
 
 ## Build and Run
 
@@ -53,7 +62,8 @@ Generated debug APK path:
 
 ## Notes
 
-- The model file is included in `app/src/main/assets/` so the app can run without downloading the model separately.
+- `google-services.json` and `app/src/main/assets/*.pt` are intentionally excluded from git.
+- If `google-services.json` is missing, Firebase features (auth/sign-in/save) will fail.
+- If `deepskin_model_ts.pt` is missing, skin analysis inference will not work.
 - Do not commit secrets (API keys, private service configs).
-- `google-services.json` is intentionally excluded from git.
 
